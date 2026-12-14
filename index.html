@@ -160,7 +160,7 @@ table.roster{border-collapse:separate;border-spacing:0;font-size:13px;white-spac
 <div class="band">
   <div class="panel">
     <div class="top2"><h2 style="margin:0">休み希望を入れる</h2><span class="note" style="margin:0" id="wishNote"></span></div>
-    <p class="note" style="margin:4px 0 12px">紙で集めた休み希望を、マスを押して入れます。押すと「休」、もう一度押すと消えます。「この月の休みの日数」は、みんなと違う人だけ入れてください(空欄ならみんなと同じ)。入れたら上の「自動で作る」を押してください。</p>
+    <p class="note" style="margin:4px 0 12px">紙で集めた休み希望を、マスを押して入れます。押すと「休」、もう一度押すと消えます。「この月の休みの日数」は、みんなと違う人だけ入れてください(空欄ならみんなと同じ)。有給などでいつもより多く休む人は「追加の休み」に日数を入れます。入れたら上の「自動で作る」を押してください。</p>
     <div class="scroll"><table class="roster wish" id="wish"></table></div>
     <div class="row" style="margin-top:12px">
       <input type="text" id="newName" placeholder="名前" aria-label="追加するスタッフの名前" style="width:9em">
@@ -262,9 +262,18 @@ people.forEach((p) => { if (!p.offDays) p.offDays = p.name === '小林' ? { 31: 
 const paidMarksOf = (p) => Object.values(((wishes[p.id] || {})[ym()]) || {}).filter((v) => v === '有').length;
 const paidOf = () => 0; // 有給かどうかはこのツールでは扱わない(2026-12-14)
 // この月の休みの日数。月ごとの指定(offMonth['2027-1'])が先、なければ月の日数ごとの決まり(offDays[31])
-const offDaysOf = (p) => {
+// その人だけ決めた休みの日数(なければ null = みんなと同じ)
+const baseOffOf = (p) => {
   const m = (p.offMonth || {})[ym()]; if (m !== undefined && m !== '') return +m;
   const v = (p.offDays || {})[E.daysInMonth(cfg.year, cfg.month)]; return v === undefined || v === '' ? null : +v;
+};
+// 追加の休み(有給などの区別はしない。いつもより何日多く休むか)。月ごと
+const extraOffOf = (p) => +(((p.extraOff || {})[ym()]) || 0);
+const offDaysOf = (p) => {
+  const base = baseOffOf(p), extra = extraOffOf(p);
+  if (base !== null) return base + extra;
+  const others = (cfg.othersOff || {})[E.daysInMonth(cfg.year, cfg.month)];
+  return extra && others !== undefined && others !== '' ? +others + extra : null;
 };
 // 以前の「有給」入力は、その月の休みの日数に置きかえる
 people.forEach((p) => {
@@ -275,6 +284,14 @@ people.forEach((p) => {
     p.offMonth[k] = ((cfg.othersOff || {})[dim] ?? 12) + (+p.paid[k]);
   }
   p.paid = {};
+  // 「みんなより多い休み」は追加の休みに移す(内海さん 2027年1月: 15 → みんなと同じ + 3)
+  p.extraOff = p.extraOff || {};
+  for (const k in p.offMonth) {
+    const [y, mo] = k.split('-').map(Number); const dim = E.daysInMonth(y, mo);
+    const others = (cfg.othersOff || {})[dim];
+    if (others === undefined || (p.offDays || {})[dim] !== undefined) continue;
+    if (+p.offMonth[k] > +others && !p.extraOff[k]) { p.extraOff[k] = +p.offMonth[k] - others; delete p.offMonth[k]; }
+  }
 });
 
 function save() {
@@ -301,7 +318,7 @@ function renderWish() {
     const w = E.weekdayOf(cfg.year, cfg.month, d);
     h += `<th class="${E.isRestDay(cfg, d) ? 'we' : ''}"><b>${d}</b>${E.isClosed(cfg, d) ? '休業' : E.isHoliday(cfg, d) ? '祝' : WD[w]}</th>`;
   }
-  h += `<th style="width:44px">休<br>希望</th><th style="padding:0 8px">この月の<br>休みの日数</th></tr></thead><tbody>`;
+  h += `<th style="width:44px">休<br>希望</th><th style="padding:0 8px">この月の<br>休みの日数</th><th style="padding:0 8px">追加の<br>休み</th></tr></thead><tbody>`;
   for (const p of people) {
     const m = (wishes[p.id] || {})[ym()] || {};
     h += `<tr><th class="name"><input value="${esc(p.name)}" data-p="${p.id}" aria-label="名前"><button class="del" data-del="${p.id}" aria-label="${esc(p.name)}を外す">×</button></th>`;
@@ -311,8 +328,8 @@ function renderWish() {
       if (E.isOff(v)) n++;
       h += E.isClosed(cfg, d) ? '<td class="closed"></td>' : `<td class="c ${E.isRestDay(cfg, d) ? 'we' : ''} ${E.isOff(v) ? 'on' : ''} ${v === '有' ? 'paid' : ''}" data-p="${p.id}" data-d="${d}">${v && !E.isOff(v) ? esc(v) : ''}</td>`;
     }
-    const od = offDaysOf(p);
-    h += `<td class="sum tot">${n}</td><td><input type="number" min="0" max="${days}" class="offd" data-o="${p.id}" value="${od === null ? '' : od}" placeholder="${othersPh}" aria-label="${esc(p.name)}のこの月の休みの日数" style="width:4.5em;min-height:32px"></td></tr>`;
+    const od = baseOffOf(p), ex = extraOffOf(p);
+    h += `<td class="sum tot">${n}</td><td><input type="number" min="0" max="${days}" class="offd" data-o="${p.id}" value="${od === null ? '' : od}" placeholder="${othersPh}" aria-label="${esc(p.name)}のこの月の休みの日数" style="width:4.5em;min-height:32px"></td><td><span style="color:#a08">+</span><input type="number" min="0" max="${days}" data-x="${p.id}" value="${ex || ''}" placeholder="0" aria-label="${esc(p.name)}のこの月の追加の休み" style="width:3.8em;min-height:32px"></td></tr>`;
   }
   // 休める人数の目安: その日に必要な人数を引いた残り
   h += '<tr class="need"><td class="name">休める人数</td>';
@@ -324,7 +341,7 @@ function renderWish() {
     if (off > can) over++;
     h += `<td class="${off > can ? 'over' : ''}">${off}/${can}</td>`;
   }
-  $('wish').innerHTML = h + '<td></td><td></td><td></td></tr></tbody>';
+  $('wish').innerHTML = h + '<td></td><td></td><td></td><td></td></tr></tbody>';
   $('wishNote').textContent = over ? `休み希望が多すぎる日が ${over} 日あります(赤字)` : `${cfg.year}年${cfg.month}月`;
   $('wishNote').className = 'note' + (over ? ' warn' : '');
 }
@@ -343,6 +360,14 @@ $('wish').onclick = (ev) => {
   save(); renderWish();
 };
 $('wish').onchange = (ev) => {
+  const x = ev.target.closest('input[data-x]');
+  if (x) {
+    const p = people.find((q) => q.id === x.dataset.x); if (!p) return;
+    p.extraOff = p.extraOff || {};
+    const v = Math.max(0, parseInt(x.value, 10) || 0);
+    if (v) p.extraOff[ym()] = v; else delete p.extraOff[ym()];
+    save(); run(); return;
+  }
   const o = ev.target.closest('input[data-o]');
   if (o) {
     const p = people.find((x) => x.id === o.dataset.o); if (!p) return;

@@ -1,0 +1,3 @@
+data/private/
+*.xlsx
+.DS_Store

@@ -117,6 +117,10 @@ table.roster{border-collapse:separate;border-spacing:0;font-size:13px;white-spac
 .sheet-b button.cur{outline:3px solid var(--ink);outline-offset:1px}
 .sheet-b button.auto{grid-column:1/-1;background:#eef}
 .sheet-x{width:100%;margin-top:10px;min-height:44px}
+.more summary{cursor:pointer;list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more summary::before{content:"▸ ";color:#b08}
+.more[open] summary::before{content:"▾ "}
 </style>
 
 <div class="sky"><div class="band">
@@ -181,9 +185,11 @@ table.roster{border-collapse:separate;border-spacing:0;font-size:13px;white-spac
     <div id="issues"></div>
   </div>
   <div class="panel">
-    <h2>区分の時間と必要人数</h2>
-    <div class="rows" id="types"></div>
-    <p class="note">人数は「平日/土日祝」の順。平日は最低人数で、それより多く入れても違反にしません。</p>
+    <details class="more">
+      <summary><h2 style="display:inline">細かい設定</h2> <span class="note" style="margin:0">ふだんは触らなくて大丈夫です(時間・必要人数・祝日・店休日・みんなの休み)</span></summary>
+      <div class="rows" id="types" style="margin-top:10px"></div>
+      <p class="note">人数は「平日/土日祝」の順。平日は最低人数で、それより多く入れても違反にしません。祝日は自動で入ります。30日の月に切りかえたら「みんなの休み」を入れてください。</p>
+    </details>
   </div>
 </div>
 

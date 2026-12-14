@@ -48,6 +48,7 @@
         maxConsecutive: { on: true, days: 4 },
         preferConsecutive: { on: true, days: 3, weight: 60 },
         groupCoverage: { on: true, weight: 200 },
+        leaderCover: { on: true, weight: 900 },
         equalOff: { on: true },
         closedDay: { on: true },
         maxShiftsPerMonth: { on: true },
@@ -203,6 +204,20 @@
         let p = 0;
         for (let d = 1; d <= ctx.days; d++) for (const g of groups)
           if (!ctx.staff.some((s) => s.group === g && at(ctx, s, d))) p += ctx.cfg.rules.groupCoverage.weight;
+        return p;
+      },
+    },
+    {
+      // 決まった組(cfg.leaderGroups、例: 西尾・横山)は、毎日どちらかが必ず出る。どうしても無理な日だけ「気づいた点」に出す
+      id: 'leaderCover', kind: 'soft', label: '決まった組のどちらかは毎日必ず出る',
+      penalty: () => 0,
+      total: (ctx) => {
+        const gs = Array.isArray(ctx.cfg.leaderGroups) ? ctx.cfg.leaderGroups : [];
+        let p = 0;
+        for (let d = 1; d <= ctx.days; d++) {
+          if (isClosed(ctx.cfg, d)) continue;
+          for (const g of gs) if (ctx.staff.some((s) => s.group === g) && !ctx.staff.some((s) => s.group === g && at(ctx, s, d))) p += ctx.cfg.rules.leaderCover.weight;
+        }
         return p;
       },
     },
@@ -508,9 +523,9 @@
   }
 
   function fixGroups(ctx) {
-    if (!ruleOn(ctx.cfg, RULES.find((r) => r.id === 'groupCoverage'))) return;
+    if (!ruleOn(ctx.cfg, RULES.find((r) => r.id === 'groupCoverage')) && !ruleOn(ctx.cfg, RULES.find((r) => r.id === 'leaderCover'))) return;
     const { staff, schedule, days, cfg } = ctx;
-    const groups = coverGroupsOf(cfg, staff);
+    const groups = [...new Set([...coverGroupsOf(cfg, staff), ...(Array.isArray(cfg.leaderGroups) ? cfg.leaderGroups : [])])];
     const allSoft = () => { let p = 0; for (const r of RULES) if (r.kind === 'soft' && ruleOn(cfg, r)) p += r.total(ctx); return p; };
     for (let d = 1; d <= days; d++) {
       if (isClosed(cfg, d)) continue;

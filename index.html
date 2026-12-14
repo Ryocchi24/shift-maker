@@ -252,7 +252,9 @@ let staff = [], requests = {}, result = null;
 const GROUP_OF = { '西尾': 'A', '横山': 'A', '小林': 'B', '髙松': 'B', '高松': 'B', '内海': 'C', '高島': 'C' };
 const groupOf = (name) => GROUP_OF[String(name).trim()] || '';
 // 2人とも休みを避けたいのは 西尾・横山(副リーダー) と 小林・髙松(歴が長い)。内海・高島は2人とも休みでもよい(2026-12-14)
-const COVER_GROUPS = ['A', 'B'];
+const COVER_GROUPS = [];
+// 西尾さん・横山さん(副リーダー)は、毎日どちらかが必ず出る(2026-12-14)
+const LEADER_GROUPS = ['A'];
 // 人ごとの決まり(できれば守る)。高島さん: 毎週 火・水 のどちらかは休み、遅番は週3回まで(2026-12-14)
 const PERSONAL = { '高島': { weekOffOneOf: [2, 3], maxPerWeek: { L: 3 } } };
 const personalOf = (name) => PERSONAL[String(name).trim()] || {};
@@ -454,11 +456,11 @@ function renderTypes() {
 // なるべく守るルールは「優先順位」で並べる。順位から重みを自動で決める(上ほど大きい)
 const WEIGHT_LADDER = [400, 200, 80, 60, 40];
 // 画面に出すのは、決めてもらったルールだけ。当たり前のルール(店休日・休み希望・上限など)は裏で常に使う
-const SHOWN_HARD = ['noEarlyAfterLate', 'maxConsecutive'];
+const SHOWN_HARD = ['noEarlyAfterLate', 'maxConsecutive', 'leaderCover'];
 const SHOWN_SOFT = ['minShiftsPerMonth', 'groupCoverage', 'personal', 'preferConsecutive', 'fairTypes'];
 const SOFT_NAMES = {
   minShiftsPerMonth: '休みの日数をみんなでそろえる(小林さんなど、日数を決めた人はその日数)',
-  groupCoverage: '西尾さん・横山さん、小林さん・髙松さん、内海さん・高島さんは、それぞれ同じ日にかぶらない(3人の日は各ペアから1人ずつ)。西尾さん・横山さん、小林さん・髙松さんは2人とも休みにしない',
+  groupCoverage: '西尾さん・横山さん、小林さん・髙松さん、内海さん・高島さんは、それぞれ同じ日にかぶらない(3人の日は各ペアから1人ずつ)',
   personal: '高島さん: 毎週 火・水のどちらかは休み、遅番は週3回まで',
   preferConsecutive: '連続勤務はなるべく決めた日数まで',
   fairTypes: '早・中・遅の回数をみんなで平等に',
@@ -494,7 +496,7 @@ function renderRules() {
     const nums = Object.keys(p).filter((k) => k !== 'on' && k !== 'weight').map((k) =>
       `<label>${k === 'hours' ? '時間' : '日数'} <input type="number" min="0" data-r="${r.id}" data-k="${k}" value="${p[k]}"></label>`).join(' ');
     return `<div class="rule"><input type="checkbox" id="r_${r.id}" data-r="${r.id}" ${p.on !== false ? 'checked' : ''} style="width:20px;height:20px;min-height:0;margin-top:2px;flex:none">
-      <div><label for="r_${r.id}">${esc(r.label.replace(/ ?\{\w+\} ?/g, '決めた'))}</label>${nums ? `<div class="row" style="margin-top:4px">${nums}</div>` : ''}</div></div>`;
+      <div><label for="r_${r.id}">${esc(r.id === 'leaderCover' ? '西尾さん・横山さんのどちらかは毎日必ず出る' : r.label.replace(/ ?\{\w+\} ?/g, '決めた'))}</label>${nums ? `<div class="row" style="margin-top:4px">${nums}</div>` : ''}</div></div>`;
   }).join('');
   const order = softOrder();
   const soft = order.map((id, i) => {
@@ -574,9 +576,9 @@ function renderRoster() {
   }
   if ((cfg.rules.personal || {}).on !== false) for (const x of E.personalIssues({ cfg, staff, schedule: sch, days })) notes.push({ day: null, staffId: x.staffId, msg: x.msg + '(できれば)' });
   const gc = cfg.rules.groupCoverage || {};
-  const groups = E.coverGroupsOf(cfg, staff).sort();
-  if (gc.on !== false) for (let d = 1; d <= days; d++) if (!E.isClosed(cfg, d)) for (const g of groups)
-    if (!staff.some((s) => s.group === g && sch[s.id][d])) notes.push({ day: d, staffId: null, msg: `${staff.filter((s) => s.group === g).map((s) => s.name + 'さん').join('・')}が2人とも休み(どちらか1人は出したい)` });
+  const groups = LEADER_GROUPS;
+  if ((cfg.rules.leaderCover || {}).on !== false) for (let d = 1; d <= days; d++) if (!E.isClosed(cfg, d)) for (const g of groups)
+    if (!staff.some((s) => s.group === g && sch[s.id][d])) notes.push({ day: d, staffId: null, msg: `${staff.filter((s) => s.group === g).map((s) => s.name + 'さん').join('・')}が2人とも休み(どちらかは必ず出る決まり)` });
   if (pc.on !== false && pc.days) for (const s of staff) {
     let run = 0;
     for (let d = 1; d <= days + 1; d++) {
@@ -648,6 +650,7 @@ $('sheetB').onclick = (ev) => {
 function run() {
   load();
   cfg.coverGroups = COVER_GROUPS;
+  cfg.leaderGroups = LEADER_GROUPS;
   for (const r of E.RULES) if (!SHOWN_HARD.includes(r.id) && !SHOWN_SOFT.includes(r.id)) (cfg.rules[r.id] = cfg.rules[r.id] || {}).on = true;
   applyOrderWeights();
   const lk = {};

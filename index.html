@@ -288,7 +288,7 @@ function load() {
 
 // ---- 休み希望の入力 ----
 function renderWish() {
-  const othersPh = (cfg.othersOff || {})[E.daysInMonth(cfg.year, cfg.month)] !== undefined ? `${cfg.othersOff[E.daysInMonth(cfg.year, cfg.month)]}(みんなと同じ)` : 'みんなと同じ';
+  const othersPh = (cfg.othersOff || {})[E.daysInMonth(cfg.year, cfg.month)] !== undefined ? `${cfg.othersOff[E.daysInMonth(cfg.year, cfg.month)]}` : '';
   const days = E.daysInMonth(cfg.year, cfg.month);
   let h = '<thead><tr><th class="name">名前</th>';
   for (let d = 1; d <= days; d++) {
@@ -306,7 +306,7 @@ function renderWish() {
       h += E.isClosed(cfg, d) ? '<td class="closed"></td>' : `<td class="c ${E.isRestDay(cfg, d) ? 'we' : ''} ${E.isOff(v) ? 'on' : ''} ${v === '有' ? 'paid' : ''}" data-p="${p.id}" data-d="${d}">${v && !E.isOff(v) ? esc(v) : ''}</td>`;
     }
     const od = offDaysOf(p);
-    h += `<td class="sum tot">${n}</td><td><input type="number" min="0" max="${days}" class="offd" data-o="${p.id}" value="${od === null ? '' : od}" placeholder="${othersPh}" aria-label="${esc(p.name)}のこの月の休みの日数" style="width:7.5em;min-height:32px"></td></tr>`;
+    h += `<td class="sum tot">${n}</td><td><input type="number" min="0" max="${days}" class="offd" data-o="${p.id}" value="${od === null ? '' : od}" placeholder="${othersPh}" aria-label="${esc(p.name)}のこの月の休みの日数" style="width:4.5em;min-height:32px"></td></tr>`;
   }
   // 休める人数の目安: その日に必要な人数を引いた残り
   h += '<tr class="need"><td class="name">休める人数</td>';

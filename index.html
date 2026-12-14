@@ -230,6 +230,7 @@ let cfg = E.defaultConfig();
 let people = [];   // [{id, name}]
 let wishes = {};   // wishes[personId]['2027-1'] = {日: '休'}
 let locked = {};
+let lockedAll = {}; // 月ごとの手直し(今の月以外)
 const ym = () => cfg.year + '-' + cfg.month;
 function fromCSV(text) {
   const r = E.importStaffCSV(cfg, text);
@@ -244,7 +245,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (saved) {
     cfg = Object.assign(cfg, saved.cfg, { rules: Object.assign(cfg.rules, saved.cfg && saved.cfg.rules) });
-    people = saved.people || []; wishes = saved.wishes || {}; locked = saved.editV2 ? (saved.locked || {}) : {};
+    people = saved.people || []; wishes = saved.wishes || {}; locked = saved.editV2 ? (saved.locked || {}) : {}; lockedAll = saved.lockedAll || {};
   }
 } catch (e) {}
 if (!people.length) fromCSV($('sampleCsv').textContent.trim());
@@ -300,7 +301,7 @@ people.forEach((p) => {
 });
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ cfg, people, wishes, locked, editV2: true })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ cfg, people, wishes, locked, lockedAll, editV2: true })); } catch (e) {}
 }
 function load() {
   const dim = E.daysInMonth(cfg.year, cfg.month);
@@ -409,7 +410,8 @@ $('clearWish').onclick = () => {
   }
   if (!opts.some(([y, m]) => y === cfg.year && m === cfg.month)) opts.unshift([cfg.year, cfg.month]);
   $('ym').innerHTML = opts.map(([y, m]) => `<option value="${y}-${m}" ${y === cfg.year && m === cfg.month ? 'selected' : ''}>${y}年${m}月</option>`).join('');
-  $('ym').onchange = () => { const [y, m] = $('ym').value.split('-').map(Number); cfg.year = y; cfg.month = m; locked = {}; run(); };
+  // 月を切りかえても、手で直したところは月ごとに残す(休み希望はもともと月ごとに残る)
+  $('ym').onchange = () => { lockedAll[ym()] = locked; const [y, m] = $('ym').value.split('-').map(Number); cfg.year = y; cfg.month = m; locked = lockedAll[ym()] || {}; origVals = {}; save(); run(); };
 })();
 
 // ---- 区分・人数 ----

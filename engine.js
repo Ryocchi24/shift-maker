@@ -235,8 +235,8 @@
       // 土日祝の休みの回数を、みんなでなるべく平等にする(休みの日数が少ない人はそのぶん少なめ)
       id: 'fairRestOff', kind: 'soft', label: '土日祝の休みの回数をみんなでなるべく平等にする',
       penalty: (ctx, s, day) => {
-        if (!isRestDay(ctx.cfg, day) || isClosed(ctx.cfg, day)) return 0;
         const r = restInfo(ctx);
+        if (!r.isRest[day]) return 0;
         const worked = restWorked(ctx, s);
         const maxWork = r.restDays - restOffTarget(ctx, s);
         return Math.max(0, worked + 1 - maxWork) * ctx.cfg.rules.fairRestOff.weight;
@@ -488,14 +488,15 @@
   function restInfo(ctx) {
     if (!ctx.restInfo) {
       let restDays = 0, slots = 0;
+      const list = [], isRest = {};
       for (let d = 1; d <= ctx.days; d++) {
         if (!isRestDay(ctx.cfg, d) || isClosed(ctx.cfg, d)) continue;
-        restDays++;
+        restDays++; list.push(d); isRest[d] = true;
         const dm = demandOf(ctx.cfg, d); let need = 0; for (const k in dm) need += dm[k];
         slots += Math.max(0, ctx.staff.length - need);
       }
       const offTotal = ctx.staff.reduce((a, x) => a + Math.max(0, ctx.days - (x.minShifts || 0)), 0);
-      ctx.restInfo = { restDays, slots, offTotal };
+      ctx.restInfo = { restDays, slots, offTotal, list, isRest };
     }
     return ctx.restInfo;
   }
@@ -506,7 +507,7 @@
   }
   function restWorked(ctx, s) {
     let n = 0;
-    for (let d = 1; d <= ctx.days; d++) if (isRestDay(ctx.cfg, d) && !isClosed(ctx.cfg, d) && at(ctx, s, d)) n++;
+    for (const d of restInfo(ctx).list) if (at(ctx, s, d)) n++;
     return n;
   }
   function typeTarget(ctx, s, sh) {

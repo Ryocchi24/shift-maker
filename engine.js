@@ -192,14 +192,14 @@
     },
     {
       // 例: 西尾・横山 / 小林・髙松 / 内海・高島 の組から、毎日1人ずつは出る
-      id: 'groupCoverage', kind: 'soft', label: '決まったペアは同じ日にかぶらない(どちらか1人は出る)',
+      id: 'groupCoverage', kind: 'soft', label: '決まったペアは同じ日にかぶらない',
       penalty: (ctx, s, day) => {
         if (!s.group) return 0;
         const same = ctx.staff.filter((o) => o !== s && o.group === s.group && at(ctx, o, day)).length;
         return same * ctx.cfg.rules.groupCoverage.weight;
       },
       total: (ctx) => {
-        const groups = [...new Set(ctx.staff.map((s) => s.group).filter(Boolean))];
+        const groups = coverGroupsOf(ctx.cfg, ctx.staff);
         let p = 0;
         for (let d = 1; d <= ctx.days; d++) for (const g of groups)
           if (!ctx.staff.some((s) => s.group === g && at(ctx, s, d))) p += ctx.cfg.rules.groupCoverage.weight;
@@ -501,10 +501,16 @@
 
   // 組から誰も出ていない日の手直し: その組の人 u と、その日に出ている別の組の人 w で、
   // 「その日」と「u が出ている別の日」の勤務をそっくり入れかえる(出勤日数は変わらない)
+  // 2人とも休みを避けたい組(cfg.coverGroups)。なければ全部の組
+  function coverGroupsOf(cfg, staff) {
+    const all = [...new Set(staff.map((s) => s.group).filter(Boolean))];
+    return Array.isArray(cfg.coverGroups) ? all.filter((g) => cfg.coverGroups.includes(g)) : all;
+  }
+
   function fixGroups(ctx) {
     if (!ruleOn(ctx.cfg, RULES.find((r) => r.id === 'groupCoverage'))) return;
     const { staff, schedule, days, cfg } = ctx;
-    const groups = [...new Set(staff.map((s) => s.group).filter(Boolean))];
+    const groups = coverGroupsOf(cfg, staff);
     const allSoft = () => { let p = 0; for (const r of RULES) if (r.kind === 'soft' && ruleOn(cfg, r)) p += r.total(ctx); return p; };
     for (let d = 1; d <= days; d++) {
       if (isClosed(cfg, d)) continue;
@@ -742,6 +748,6 @@
 
   return {
     defaultConfig, generate, validate, importStaffCSV, exportScheduleCSV, parseCSV,
-    RULES, ruleLabel, planWorkDays, personalIssues, weekDays, isClosed, closedOf, daysInMonth, weekdayOf, isWeekend, isHoliday, isRestDay, holidaysOf, demandOf, shiftById, isOff, requestedShift, restHours,
+    RULES, ruleLabel, planWorkDays, coverGroupsOf, personalIssues, weekDays, isClosed, closedOf, daysInMonth, weekdayOf, isWeekend, isHoliday, isRestDay, holidaysOf, demandOf, shiftById, isOff, requestedShift, restHours,
   };
 });

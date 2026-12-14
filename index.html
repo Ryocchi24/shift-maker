@@ -188,7 +188,7 @@ table.roster{border-collapse:separate;border-spacing:0;font-size:13px;white-spac
     <details class="more">
       <summary><h2 style="display:inline">細かい設定</h2> <span class="note" style="margin:0">ふだんは触らなくて大丈夫です(時間・必要人数・祝日・店休日・みんなの休み)</span></summary>
       <div class="rows" id="types" style="margin-top:10px"></div>
-      <p class="note">人数は「平日/土日祝」の順。平日は最低人数で、それより多く入れても違反にしません。祝日は自動で入ります。30日の月に切りかえたら「みんなの休み」を入れてください。</p>
+      <p class="note">平日は最低人数で、それより多く入れても違反にしません。祝日は自動で入ります。30日の月に切りかえたら「みんなの休み」を入れてください。</p>
     </details>
   </div>
 </div>
@@ -251,6 +251,8 @@ let staff = [], requests = {}, result = null;
 // 組は決まっている(2026-12-14): 西尾・横山 / 小林・髙松 / 内海・高島。画面では変えない
 const GROUP_OF = { '西尾': 'A', '横山': 'A', '小林': 'B', '髙松': 'B', '高松': 'B', '内海': 'C', '高島': 'C' };
 const groupOf = (name) => GROUP_OF[String(name).trim()] || '';
+// 2人とも休みを避けたいのは 西尾・横山(副リーダー) と 小林・髙松(歴が長い)。内海・高島は2人とも休みでもよい(2026-12-14)
+const COVER_GROUPS = ['A', 'B'];
 // 人ごとの決まり(できれば守る)。高島さん: 毎週 火・水 のどちらかは休み、遅番は週3回まで(2026-12-14)
 const PERSONAL = { '高島': { weekOffOneOf: [2, 3], maxPerWeek: { L: 3 } } };
 const personalOf = (name) => PERSONAL[String(name).trim()] || {};
@@ -413,7 +415,8 @@ function renderTypes() {
     <div class="row">${iconOf(t.id)}<b style="width:3em">${esc(t.name)}</b>
       <input type="text" inputmode="numeric" class="tm" data-i="${i}" data-k="start" value="${esc(t.start)}" aria-label="${esc(t.name)}の開始">〜
       <input type="text" inputmode="numeric" class="tm" data-i="${i}" data-k="end" value="${esc(t.end)}" aria-label="${esc(t.name)}の終了">
-      <label>人数 <input type="number" min="0" data-d="weekday" data-id="${t.id}" value="${cfg.demand.weekday[t.id]}" aria-label="${esc(t.name)}の平日の人数">/<input type="number" min="0" data-d="weekend" data-id="${t.id}" value="${cfg.demand.weekend[t.id]}" aria-label="${esc(t.name)}の土日祝の人数"></label>
+      <label>平日 <input type="number" min="0" data-d="weekday" data-id="${t.id}" value="${cfg.demand.weekday[t.id]}" aria-label="${esc(t.name)}の平日の人数" style="width:4em">人以上</label>
+      <label>土日祝 <input type="number" min="0" data-d="weekend" data-id="${t.id}" value="${cfg.demand.weekend[t.id]}" aria-label="${esc(t.name)}の土日祝の人数" style="width:4em">人</label>
     </div>`).join('');
   $('types').insertAdjacentHTML('beforeend', `<div class="row"><label>${cfg.month}月の祝日 <input type="text" id="hol" value="${E.holidaysOf(cfg).join(', ')}" placeholder="なし" style="width:9em" aria-label="この月の祝日(日にち)"></label><span class="note" style="margin:0">日にちをカンマで区切る</span></div>`);
   $('types').insertAdjacentHTML('beforeend', `<div class="row"><label>${cfg.month}月の店休日 <input type="text" id="cls" value="${E.closedOf(cfg).join(', ')}" placeholder="なし" style="width:9em" aria-label="この月の店休日(日にち)"></label><span class="note" style="margin:0">誰も出ない日</span></div>`);
@@ -455,7 +458,7 @@ const SHOWN_HARD = ['noEarlyAfterLate', 'maxConsecutive'];
 const SHOWN_SOFT = ['minShiftsPerMonth', 'groupCoverage', 'personal', 'preferConsecutive', 'fairTypes'];
 const SOFT_NAMES = {
   minShiftsPerMonth: '休みの日数をみんなでそろえる(小林さんなど、日数を決めた人はその日数)',
-  groupCoverage: '西尾さん・横山さん、小林さん・髙松さん、内海さん・高島さんは、それぞれ同じ日にかぶらない(3人の日は各ペアから1人ずつ。2人とも休みにもしない)',
+  groupCoverage: '西尾さん・横山さん、小林さん・髙松さん、内海さん・高島さんは、それぞれ同じ日にかぶらない(3人の日は各ペアから1人ずつ)。西尾さん・横山さん、小林さん・髙松さんは2人とも休みにしない',
   personal: '高島さん: 毎週 火・水のどちらかは休み、遅番は週3回まで',
   preferConsecutive: '連続勤務はなるべく決めた日数まで',
   fairTypes: '早・中・遅の回数をみんなで平等に',
@@ -564,7 +567,7 @@ function renderRoster() {
   }
   if ((cfg.rules.personal || {}).on !== false) for (const x of E.personalIssues({ cfg, staff, schedule: sch, days })) notes.push({ day: null, staffId: x.staffId, msg: x.msg + '(できれば)' });
   const gc = cfg.rules.groupCoverage || {};
-  const groups = [...new Set(staff.map((s) => s.group).filter(Boolean))].sort();
+  const groups = E.coverGroupsOf(cfg, staff).sort();
   if (gc.on !== false) for (let d = 1; d <= days; d++) if (!E.isClosed(cfg, d)) for (const g of groups)
     if (!staff.some((s) => s.group === g && sch[s.id][d])) notes.push({ day: d, staffId: null, msg: `${staff.filter((s) => s.group === g).map((s) => s.name + 'さん').join('・')}が2人とも休み(どちらか1人は出したい)` });
   if (pc.on !== false && pc.days) for (const s of staff) {
@@ -637,6 +640,7 @@ $('sheetB').onclick = (ev) => {
 
 function run() {
   load();
+  cfg.coverGroups = COVER_GROUPS;
   for (const r of E.RULES) if (!SHOWN_HARD.includes(r.id) && !SHOWN_SOFT.includes(r.id)) (cfg.rules[r.id] = cfg.rules[r.id] || {}).on = true;
   applyOrderWeights();
   const lk = {};

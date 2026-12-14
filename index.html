@@ -466,6 +466,13 @@ const SOFT_NAMES = {
   balanceTypes: '早・中・遅を人ごとにかたよらせない',
   fairness: '出勤日数をなるべく平らにする',
 };
+// 休みの日数を決めている人(例: 小林さん)を、ルールの文にそのまま書く
+function softName(id) {
+  if (id !== 'minShiftsPerMonth') return SOFT_NAMES[id];
+  const fixed = people.filter((p) => p.offDays && Object.keys(p.offDays).length).map((p) =>
+    `${p.name}さんは` + Object.keys(p.offDays).sort((a, b) => b - a).map((k) => `${k}日の月${p.offDays[k]}日`).join('・'));
+  return '休みの日数をみんなでそろえる' + (fixed.length ? `(${fixed.join('、')}。2月はまだ決まっていない)` : '');
+}
 function softOrder() {
   const soft = SHOWN_SOFT.slice();
   let o = (cfg.softOrder || []).filter((id) => soft.includes(id));
@@ -497,7 +504,7 @@ function renderRules() {
       `<label>日数 <input type="number" min="0" data-r="${id}" data-k="${k}" value="${p[k]}"></label>`).join(' ');
     return `<div class="rule prio ${p.on === false ? 'off' : ''}"><span class="rank">${i + 1}</span>
       <input type="checkbox" id="r_${id}" data-r="${id}" ${p.on !== false ? 'checked' : ''} style="width:20px;height:20px;min-height:0;margin-top:2px;flex:none">
-      <div style="flex:1"><label for="r_${id}">${esc(SOFT_NAMES[id] || r.label.replace(/ ?\{\w+\} ?/g, '決めた'))}</label>${nums ? `<div class="row" style="margin-top:4px">${nums}</div>` : ''}</div>
+      <div style="flex:1"><label for="r_${id}">${esc(softName(id) || r.label.replace(/ ?\{\w+\} ?/g, '決めた'))}</label>${nums ? `<div class="row" style="margin-top:4px">${nums}</div>` : ''}</div>
       <span class="mv"><button type="button" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="上げる">▲</button><button type="button" data-down="${i}" ${i === order.length - 1 ? 'disabled' : ''} aria-label="下げる">▼</button></span></div>`;
   }).join('');
   $('rules').innerHTML = `<h3 class="rh">必ず守る</h3>${hard}<h3 class="rh">なるべく守る(上ほど優先)</h3>${soft}`;

@@ -455,16 +455,17 @@ function renderTypes() {
 
 // ---- ルール ----
 // なるべく守るルールは「優先順位」で並べる。順位から重みを自動で決める(上ほど大きい)
-const WEIGHT_LADDER = [400, 200, 80, 60, 40];
+const WEIGHT_LADDER = [400, 200, 80, 60, 40, 30];
 // 画面に出すのは、決めてもらったルールだけ。当たり前のルール(店休日・休み希望・上限など)は裏で常に使う
 const SHOWN_HARD = ['noEarlyAfterLate', 'maxConsecutive', 'leaderCover'];
-const SHOWN_SOFT = ['minShiftsPerMonth', 'groupCoverage', 'personal', 'preferConsecutive', 'fairTypes'];
+const SHOWN_SOFT = ['minShiftsPerMonth', 'groupCoverage', 'personal', 'preferConsecutive', 'fairTypes', 'fairRestOff'];
 const SOFT_NAMES = {
   minShiftsPerMonth: '休みの日数をみんなでそろえる(小林さんなど、日数を決めた人はその日数)',
   groupCoverage: '西尾さん・横山さん、小林さん・髙松さん、内海さん・高島さんは、それぞれ同じ日にかぶらない(3人の日は各ペアから1人ずつ)',
   personal: '高島さん: 毎週 火・水のどちらかは休み、遅番は週3回まで',
   preferConsecutive: '連続勤務はなるべく決めた日数まで',
   fairTypes: '早・中・遅の回数をみんなで平等に',
+  fairRestOff: '土日祝の休みの回数をみんなで平等に(休みの日数が少ない人はそのぶん少なめ)',
   preferRequested: '区分の希望(早・中・遅)をかなえる',
   balanceTypes: '早・中・遅を人ごとにかたよらせない',
   fairness: '出勤日数をなるべく平らにする',

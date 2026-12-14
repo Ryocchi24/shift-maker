@@ -57,6 +57,7 @@
         fairness: { on: true, weight: 3 },
         balanceTypes: { on: true, weight: 15 },
         fairTypes: { on: true, weight: 40 },
+        fairRestOff: { on: true, weight: 50 },
         personal: { on: true, weight: 80 },
       },
       tries: 300,
@@ -229,6 +230,23 @@
         return tg === null ? 0 : Math.max(0, countOf(ctx, s, sh) + 1 - tg) * ctx.cfg.rules.fairTypes.weight;
       },
       total: (ctx) => fairTypesPenalty(ctx),
+    },
+    {
+      // 土日祝の休みの回数を、みんなでなるべく平等にする(休みの日数が少ない人はそのぶん少なめ)
+      id: 'fairRestOff', kind: 'soft', label: '土日祝の休みの回数をみんなでなるべく平等にする',
+      penalty: (ctx, s, day) => {
+        if (!isRestDay(ctx.cfg, day) || isClosed(ctx.cfg, day)) return 0;
+        const r = restInfo(ctx);
+        const worked = restWorked(ctx, s);
+        const maxWork = r.restDays - restOffTarget(ctx, s);
+        return Math.max(0, worked + 1 - maxWork) * ctx.cfg.rules.fairRestOff.weight;
+      },
+      total: (ctx) => {
+        const r = restInfo(ctx);
+        let p = 0;
+        for (const s of ctx.staff) p += Math.abs((r.restDays - restWorked(ctx, s)) - restOffTarget(ctx, s));
+        return p * ctx.cfg.rules.fairRestOff.weight;
+      },
     },
     {
       // 人ごとの決まり(できれば): s.weekOffOneOf = [2,3] なら毎週 火・水 のどちらかは休み。
@@ -467,6 +485,30 @@
   }
 
   // その人のその区分の目安回数 = その区分の月の延べ人数 × (その人の出勤 / みんなの出勤)
+  function restInfo(ctx) {
+    if (!ctx.restInfo) {
+      let restDays = 0, slots = 0;
+      for (let d = 1; d <= ctx.days; d++) {
+        if (!isRestDay(ctx.cfg, d) || isClosed(ctx.cfg, d)) continue;
+        restDays++;
+        const dm = demandOf(ctx.cfg, d); let need = 0; for (const k in dm) need += dm[k];
+        slots += Math.max(0, ctx.staff.length - need);
+      }
+      const offTotal = ctx.staff.reduce((a, x) => a + Math.max(0, ctx.days - (x.minShifts || 0)), 0);
+      ctx.restInfo = { restDays, slots, offTotal };
+    }
+    return ctx.restInfo;
+  }
+  function restOffTarget(ctx, s) {
+    const r = restInfo(ctx);
+    const share = r.offTotal ? Math.max(0, ctx.days - (s.minShifts || 0)) / r.offTotal : 1 / ctx.staff.length;
+    return r.slots * share;
+  }
+  function restWorked(ctx, s) {
+    let n = 0;
+    for (let d = 1; d <= ctx.days; d++) if (isRestDay(ctx.cfg, d) && !isClosed(ctx.cfg, d) && at(ctx, s, d)) n++;
+    return n;
+  }
   function typeTarget(ctx, s, sh) {
     if (!ctx.typeTotals) {
       ctx.typeTotals = {};
